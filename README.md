@@ -1,0 +1,43 @@
+# PriceBasket
+
+A shopping list app that estimates what a trip will cost from prices you recorded yourself.
+Expo (React Native), TypeScript. All data stays on the phone.
+
+## Run it on a phone
+
+1. Install Node.js 22 on your computer and **Expo Go** on the phone. Expo Go must support SDK 58.
+2. In this folder:
+
+   ```sh
+   npm install
+   npx expo start
+   ```
+
+3. Scan the QR code with Expo Go. Both devices need the same Wi-Fi. If it cannot connect, use `npx expo start --tunnel`.
+
+For an installable app, run `npx expo run:android` (needs Android Studio), or build an APK in the cloud with
+[EAS Build](https://docs.expo.dev/build/setup/).
+
+## How the estimate works
+
+- The expected price is the **latest regular price** at that store. Sale prices are kept in the history, but are used only when nothing else is known.
+- An item never priced at a store borrows the cheapest price known elsewhere, so store totals cover the same items.
+- An item listed as an amount (`5 L`) is rounded up to whole packages. Items sold by weight are proportional.
+- An item listed without an amount counts **packages**, whatever their size. To compare a 4 L milk with an 8 L one fairly, list `8 L milk`.
+- Tax is added only to products marked taxable.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `src/core` | Pure logic: types, units, text parser, estimates, state changes, backup validation |
+| `src/platform` | Storage (SQLite on phone, localStorage on web) and backup files |
+| `src/store.ts` | App state, saved after every change |
+| `src/ui` | Theme and shared components |
+| `app` | Screens (expo-router) |
+| `tests` | Unit tests for `src/core` |
+
+```sh
+npm test
+npm run typecheck
+```
