@@ -1,0 +1,63 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main, android-apk]
+  workflow_dispatch:
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: 1
+      - name: Build
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - run: mv android/app/build/outputs/apk/release/app-release.apk pricebasket.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pricebasket-apk
+          path: pricebasket.apk
+          if-no-files-found: error
+
+  # Puts the APK at one fixed address that a phone can download directly.
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: gh run download ${{ github.run_id }} --name pricebasket-apk
+      - run: |
+          gh release view android >/dev/null 2>&1 ||
+            gh release create android --target "$GITHUB_SHA" --title "PriceBasket for Android" \
+              --notes "Latest build from main. Download pricebasket.apk on your phone and open it."
+          gh release upload android pricebasket.apk --clobber
