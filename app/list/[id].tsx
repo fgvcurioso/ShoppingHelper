@@ -2,9 +2,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { addItems, addPrice, removeChecked, removeItem, removeList, updateItem, updateList } from '../../src/core/actions';
+import { addItems, addPrice, addProductToList, removeChecked, removeItem, removeList, updateItem, updateList } from '../../src/core/actions';
 import { compareStores, type Estimate, type Line } from '../../src/core/estimate';
-import { formatMoney, formatQty, nameKey, parseMoney, parseNumber, today } from '../../src/core/text';
+import { searchProducts } from '../../src/core/match';
+import { parseItems } from '../../src/core/parse';
+import { formatMoney, formatQty, parseMoney, parseNumber, today } from '../../src/core/text';
 import type { Product, ShoppingList, Unit } from '../../src/core/types';
 import { update, useApp } from '../../src/store';
 import { describePack, describeQty } from '../../src/ui/describe';
@@ -27,11 +29,16 @@ export default function ListPage() {
   const best = cmp.stores.find(e => e.storeId === cmp.bestStoreId);
   const saving = best ? best.total - cmp.mix.total : 0;
   const storeName = (sid: string | null) => s.stores.find(x => x.id === sid)?.name ?? 'Cheapest mix';
-  const add = (v = text) => { update(st => addItems(st, id, v)); setText(''); };
+  const add = () => { update(st => addItems(st, id, text)); setText(''); };
 
-  const last = nameKey(text.split(',').pop() ?? '');
-  const suggestions = last.length < 2 || text.includes(',') ? []
-    : s.products.filter(p => nameKey(p.name).includes(last) && !list.items.some(i => i.productId === p.id)).slice(0, 4);
+  // Suggest for the item being typed: the part after the last comma that is not a decimal comma.
+  const cut = Math.max(text.search(/,(?!\d)[^,]*$/), text.lastIndexOf('\n')) + 1;
+  const typing = parseItems(text.slice(cut))[0];
+  const suggestions = !typing || typing.name.length < 2 ? [] : searchProducts(s, typing.name).slice(0, 4);
+  const pick = (p: Product) => {
+    update(st => addProductToList(addItems(st, id, text.slice(0, cut)), id, p.id, typing!.qty, typing!.unit));
+    setText('');
+  };
   const lines = [...chosen.lines].sort((a, b) => Number(a.item.checked) - Number(b.item.checked));
   const checked = list.items.filter(i => i.checked).length;
 
@@ -58,7 +65,7 @@ export default function ListPage() {
             onSubmitEditing={() => add()} returnKeyType="done" style={{ backgroundColor: t.surface }} />
           <Button label="Add" disabled={!text.trim()} onPress={() => add()} />
         </View>
-        {suggestions.length > 0 && <Chips>{suggestions.map(p => <Chip key={p.id} label={p.name} onPress={() => add(p.name)} />)}</Chips>}
+        {suggestions.length > 0 && <Chips>{suggestions.map(p => <Chip key={p.id} label={p.name} onPress={() => pick(p)} />)}</Chips>}
       </View>
       {lines.length > 0 ? (
         <Card pad={false}>

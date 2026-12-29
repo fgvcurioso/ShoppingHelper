@@ -1,6 +1,7 @@
 /** Pure state transitions. No React, no storage, so they run in plain unit tests. */
-import type { AppState, ListItem, PriceEntry, Product, ShoppingList } from './types';
+import type { AppState, ListItem, PriceEntry, Product, ShoppingList, Unit } from './types';
 import { UNITS } from './types';
+import { impliedProduct } from './match';
 import { parseItems } from './parse';
 import { capitalize, isDate, nameKey } from './text';
 
@@ -70,24 +71,25 @@ export const updateList = (s: AppState, id: string, patch: Partial<Pick<Shopping
   ({ ...s, lists: s.lists.map(l => (l.id === id ? { ...l, ...patch } : l)) });
 
 /** Adding something already on the list raises its quantity instead of duplicating it. */
+export const addProductToList = (s: AppState, listId: string, productId: string, qty: number, unit: Unit | null): AppState => ({
+  ...s,
+  lists: s.lists.map(l => {
+    if (l.id !== listId) return l;
+    const same = l.items.find(i => i.productId === productId && i.unit === unit && !i.checked);
+    return {
+      ...l,
+      items: same
+        ? l.items.map(i => (i === same ? { ...i, qty: i.qty + qty } : i))
+        : [...l.items, { id: newId(), productId, qty, unit, checked: false }],
+    };
+  }),
+});
 export function addItems(s: AppState, listId: string, text: string): AppState {
   let next = s;
   for (const { name, qty, unit } of parseItems(text)) {
-    let product: Product;
-    [next, product] = ensureProduct(next, name);
-    next = {
-      ...next,
-      lists: next.lists.map(l => {
-        if (l.id !== listId) return l;
-        const same = l.items.find(i => i.productId === product.id && i.unit === unit && !i.checked);
-        return {
-          ...l,
-          items: same
-            ? l.items.map(i => (i === same ? { ...i, qty: i.qty + qty } : i))
-            : [...l.items, { id: newId(), productId: product.id, qty, unit, checked: false }],
-        };
-      }),
-    };
+    let product = findProduct(next, name) ?? impliedProduct(next, name);
+    if (!product) [next, product] = ensureProduct(next, name);
+    next = addProductToList(next, listId, product.id, qty, unit);
   }
   return next;
 }

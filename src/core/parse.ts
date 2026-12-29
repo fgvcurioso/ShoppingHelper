@@ -19,7 +19,7 @@ const UNIT_SRC =
   'ounces?|onces?|onzas?|oz|milliliters?|millilitres?|mililitros?|ml|liters?|litres?|litros?|l|count|ct|pack|pk|pcs|pieces?|unites?|unidades';
 const NUM = '\\d+(?:[.,]\\d+)?';
 
-const toUnit = (w: string): Unit | null => {
+export const unitFromWord = (w: string): Unit | null => {
   const k = stripAccents(w).toLowerCase();
   return UNIT_WORDS.find(([re]) => re.test(k))?.[1] ?? null;
 };
@@ -66,14 +66,14 @@ export function parsePrice(input: string, stores: Store[]): ParsedPrice {
       `\\s\\$?\\s?(${NUM})\\s?(?:\\$|dollars?|dolares)?\\s?(?:/|per|par|por|a|le|la|el)\\s?(${UNIT_SRC})(?=[\\s,.])`, 'i'));
     if (m) {
       out.cents = Math.round(num(m[1]) * 100);
-      out.unit = toUnit(m[2]);
+      out.unit = unitFromWord(m[2]);
       out.size = 1;
       out.loose = true;
     }
   }
   if (!out.loose) {
     const m = take(new RegExp(`\\s(${NUM})\\s?-?(${UNIT_SRC})(?=[\\s,.])`, 'i'));
-    if (m) { out.size = num(m[1]); out.unit = toUnit(m[2]); }
+    if (m) { out.size = num(m[1]); out.unit = unitFromWord(m[2]); }
     else if (take(/\s(?:a |une |una )?(?:dozen|douzaine|docena)(?=[\s,.])/i)) { out.size = 12; out.unit = 'ct'; }
   }
   if (out.cents === null) {
@@ -110,8 +110,8 @@ function parseItem(raw: string): ParsedItem | null {
   const tail = new RegExp(`^(.+?)\\s+(${NUM})\\s?(${UNIT_SRC})$`, 'i').exec(flat);
   const count = new RegExp(`^(${NUM})\\s*x?\\s+(.+)$`, 'i').exec(flat);
   s = s.normalize('NFC');
-  if (lead) { qty = num(lead[1]); unit = toUnit(lead[2]); s = s.slice(s.length - lead[3].length); }
-  else if (tail) { qty = num(tail[2]); unit = toUnit(tail[3]); s = s.slice(0, tail[1].length); }
+  if (lead) { qty = num(lead[1]); unit = unitFromWord(lead[2]); s = s.slice(s.length - lead[3].length); }
+  else if (tail) { qty = num(tail[2]); unit = unitFromWord(tail[3]); s = s.slice(0, tail[1].length); }
   else if (count) { qty = num(count[1]); s = s.slice(s.length - count[2].length); }
   const name = cleanName(s);
   if (!name) return null;

@@ -2,17 +2,18 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { expectedPrice } from '../../src/core/estimate';
-import { nameKey } from '../../src/core/text';
+import { searchProducts } from '../../src/core/match';
 import { useApp } from '../../src/store';
-import { describePack } from '../../src/ui/describe';
+import { describePack, describeUnitPrice } from '../../src/ui/describe';
 import { Button, Card, Field, Page, PriceLabel, Rule, styles, T } from '../../src/ui/kit';
 
 export default function Prices() {
   const s = useApp();
   const router = useRouter();
   const [q, setQ] = useState('');
+  const hits = q.trim() ? new Set(searchProducts(s, q).map(p => p.id)) : null;
   const rows = s.products
-    .filter(p => nameKey(p.name).includes(nameKey(q)))
+    .filter(p => !hits || hits.has(p.id))
     .sort((a, b) => a.name.localeCompare(b.name))
     .map(p => {
       const found = s.stores.map(st => ({ st, e: expectedPrice(s, p.id, st.id) })).filter(x => x.e);
@@ -22,6 +23,7 @@ export default function Prices() {
   return (
     <Page>
       <Button label="Add a price" icon="add" onPress={() => router.push('/add-price')} />
+      <Button quiet label="Import from photos" icon="camera-outline" onPress={() => router.push('/import')} />
       {s.products.length === 0
         ? <T>Prices you log appear here. Type, dictate, or enter them while you shop.</T>
         : <Field placeholder="Search products" value={q} onChangeText={setQ} />}
@@ -35,7 +37,7 @@ export default function Prices() {
                 <View style={{ flex: 1 }}>
                   <T kind="strong">{p.name}</T>
                   <T kind="small">
-                    {latest ? `${latest.st.name}, ${describePack(latest.e!)}${count > 1 ? `, ${count} stores` : ''}` : 'No price yet'}
+                    {latest ? `${latest.st.name}, ${describePack(latest.e!)}${describeUnitPrice(latest.e!) ? `, ${describeUnitPrice(latest.e!)}` : ''}${count > 1 ? `, ${count} stores` : ''}` : 'No price yet'}
                   </T>
                 </View>
                 {latest && <PriceLabel cents={latest.e!.cents} />}

@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as A from '../src/core/actions';
 import { compareStores, costOf, estimate, expectedPrice, priceChange } from '../src/core/estimate';
+import { applyImport, claudeInstructions, isDuplicate, parseImport, suggestFor } from '../src/core/import';
+import { matchStore, searchProducts } from '../src/core/match';
 import { parseItems, parsePrice } from '../src/core/parse';
+import { unitPrice } from '../src/core/units';
 import { emptyState, type AppState, type PriceEntry } from '../src/core/types';
 
 const stores = [{ id: 'm', name: 'Maxi' }, { id: 'c', name: 'Costco' }, { id: 's', name: 'Super C' }];
@@ -107,4 +110,61 @@ test('backup round trip and rejection', () => {
   assert.throws(() => A.parseBackup('{"version":1}'));
   const broken = JSON.parse(JSON.stringify(s)); broken.prices[0].storeId = 'gone';
   assert.throws(() => A.parseBackup(JSON.stringify(broken)));
+});
+
+test('import: a pasted chat reply', () => {
+  const rows = parseImport(`Here you go:
+\`\`\`
+date | store | product | size | price | notes
+2026-12-21 | Costco | Yupik poudre de cacao | 700 g | 14.49 | no tax
+ | Maxi | bananas | per kg | $1.52 |
+2026-12-29 | Maxi | Cola | 6 x 355 ml | 4,99 | sale, tax, check
+2026-12-29 | Maxi | Ham | per 100 g | 2.07
+| 2026-12-29 | Maxi | Soap | | 3.99 | non-taxable |
+2026-12-29 | Maxi | Bread | 675 g | abc
+2026-12-32 | Maxi | Bread | 675 g | 3.49
+\`\`\`
+Let me know.`, '2026-12-29');
+  assert.deepEqual(rows.map(r => [r.error === null, r.date, r.name, r.cents, r.size, r.unit, r.loose, r.sale, r.taxable, r.unsure]), [
+    [true, '2026-12-21', 'Yupik poudre de cacao', 1449, 700, 'g', false, false, false, false],
+    [true, '2026-12-29', 'Bananas', 152, 1, 'kg', true, false, null, false],
+    [true, '2026-12-29', 'Cola', 499, 2130, 'ml', false, true, true, true],
+    [true, '2026-12-29', 'Ham', 2070, 1, 'kg', true, false, null, false],
+    [true, '2026-12-29', 'Soap', 399, null, null, false, false, false, false],
+    [false, '2026-12-29', 'Bread', 0, 675, 'g', false, false, null, false],
+    [false, '2026-12-32', 'Bread', 349, 675, 'g', false, false, null, false],
+  ]);
+  let s: AppState = { ...emptyState(), stores: [stores[0]] };
+  s = applyImport(s, rows);
+  assert.deepEqual(s.stores.map(x => x.name), ['Maxi', 'Costco']);
+  assert.equal(s.prices.length, 5);
+  assert.equal(A.findProduct(s, 'cola')!.taxable, true);
+  assert.ok(rows.slice(0, 5).every(r => isDuplicate(s, r)));
+  assert.deepEqual(A.parseBackup(JSON.stringify(s)), s);
+  // The example in the instructions must itself be importable.
+  const sample = claudeInstructions(s, '2026-12-29').split('Example:\n')[1];
+  assert.equal(parseImport(sample, '2026-12-29')[0].error, null);
+});
+
+test('matching names', () => {
+  let s: AppState = { ...emptyState(), stores };
+  const add = (name: string) => { s = A.addPrice(s, { name, storeId: 'c', cents: 100, size: null, unit: null, loose: false, sale: false, date: '2026-12-01' }); };
+  add('Medallion Powder whole milk');
+  assert.equal(searchProducts(s, 'milk pow').length, 1);
+  assert.deepEqual(suggestFor(s, 'Milk powder'), ['Medallion Powder whole milk']);
+  let list: string;
+  [s, list] = A.addList(s, 'x');
+  s = A.addItems(s, list, 'milk powder, milk');
+  assert.deepEqual(s.products.map(p => p.name), ['Medallion Powder whole milk', 'Milk']); // one word is too vague
+  add('Skim milk powder');
+  s = A.addItems(s, list, 'milk powder'); // now ambiguous, so it becomes its own product
+  assert.equal(s.products.length, 4);
+  assert.equal(matchStore(s, 'Costco Wholesale'), 'c');
+});
+
+test('unit price is per 100 g or 100 ml', () => {
+  const near = (a: PriceEntry) => { const u = unitPrice(a)!; return [Math.round(u.cents), u.per]; };
+  assert.deepEqual(near(e({ cents: 1449, size: 700, unit: 'g' })), [207, '100 g']); // printed on the Costco label
+  assert.deepEqual(near(e({ cents: 640, size: 4, unit: 'L' })), [16, '100 ml']);
+  assert.deepEqual(near(e({ cents: 150, size: 1, unit: 'kg', loose: true })), [15, '100 g']);
 });
