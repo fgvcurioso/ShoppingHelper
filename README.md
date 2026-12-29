@@ -15,8 +15,14 @@ Expo (React Native), TypeScript. All data stays on the phone.
 
 3. Scan the QR code with Expo Go. Both devices need the same Wi-Fi. If it cannot connect, use `npx expo start --tunnel`.
 
-For an installable app, run `npx expo run:android` (needs Android Studio), or build an APK in the cloud with
-[EAS Build](https://docs.expo.dev/build/setup/).
+## Install it on Android
+
+Every push to `main` builds an APK. On the phone, open
+<https://github.com/fgvcurioso/ShoppingHelper/releases/download/android/pricebasket.apk>, then open the file.
+Installing a newer build over the old one keeps your data. Uninstalling the app deletes it, so save a backup first.
+
+The APK is signed with React Native's public debug key. That is fine for personal use, but install it only from
+this repository, and create a private key before sharing the app more widely.
 
 ## How the estimate works
 
