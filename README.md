@@ -24,6 +24,21 @@ Installing a newer build over the old one keeps your data. Uninstalling the app 
 The APK is signed with React Native's public debug key. That is fine for personal use, but install it only from
 this repository, and create a private key before sharing the app more widely.
 
+## Import prices from photos
+
+1. In the app: **Prices → Import from photos → Copy instructions for Claude**.
+2. Paste them into a Claude chat with photos of shelf labels, receipts or flyers.
+3. Copy the reply and paste it back into the app. Review the prices, then save.
+
+One price per line; `size` and `notes` may be empty. Lines without `|` are ignored.
+
+```
+date | store | product | size | price | notes
+2026-12-21 | Costco | Yupik cocoa powder | 700 g | 14.49 | no tax
+```
+
+`notes` can hold `sale`, `tax`, `no tax` and `check` (highlighted for review).
+
 ## How the estimate works
 
 - The expected price is the **latest regular price** at that store. Sale prices are kept in the history, but are used only when nothing else is known.

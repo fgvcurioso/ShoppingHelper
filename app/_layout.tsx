@@ -18,6 +18,7 @@ export default function Layout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="list/[id]" options={{ title: 'List' }} />
         <Stack.Screen name="product/[id]" options={{ title: 'Product' }} />
+        <Stack.Screen name="import" options={{ title: 'Import prices' }} />
         <Stack.Screen name="add-price" options={{ title: 'Add a price' }} />
       </Stack>
     </>

@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [main, android-apk]
+    branches: [main, 'claude/**']
   workflow_dispatch:
 
 concurrency:

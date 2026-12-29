@@ -38,7 +38,7 @@ export default function ProductPage() {
               <View style={[styles.row, { padding: 16 }]}>
                 <View style={{ flex: 1 }}>
                   <T kind="strong">{store.name}</T>
-                  <T kind="small">{[describePack(e), !e.loose && describeUnitPrice(e), e.sale && 'sale price'].filter(Boolean).join(', ')}</T>
+                  <T kind="small">{[describePack(e), describeUnitPrice(e), e.sale && 'sale price'].filter(Boolean).join(', ')}</T>
                   {best?.store.id === store.id && <T kind="small" color={t.down}>Best value per {best.u!.per === 'each' ? 'piece' : best.u!.per}</T>}
                   {change !== null && Math.abs(change) >= 1 && (
                     <T kind="small" color={change > 0 ? t.up : t.down}>

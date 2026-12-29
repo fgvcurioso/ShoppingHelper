@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { addPrice, addStore } from '../src/core/actions';
 import { parsePrice } from '../src/core/parse';
@@ -12,6 +12,7 @@ export default function AddPrice() {
   const s = useApp();
   const p = useLocalSearchParams<{ name?: string; storeId?: string }>();
   const [quick, setQuick] = useState('');
+  const [quickOpen, setQuickOpen] = useState(false);
   const [name, setName] = useState(p.name ?? '');
   const [price, setPrice] = useState('');
   const [size, setSize] = useState('');
@@ -23,17 +24,20 @@ export default function AddPrice() {
   const [newStore, setNewStore] = useState('');
   const [saved, setSaved] = useState('');
 
+  // What the form held when the shortcut got focus. The line only replaces what it mentions.
+  const before = useRef({ name, price, size, unit, loose, sale, storeId });
   const onQuick = (text: string) => {
     setQuick(text);
     setSaved('');
     const r = parsePrice(text, s.stores);
-    setName(r.name);
-    setPrice(r.cents ? (r.cents / 100).toFixed(2) : '');
-    setSize(r.size && !r.loose ? formatQty(r.size) : '');
-    setUnit(r.unit);
-    setLoose(r.loose);
-    setSale(r.sale);
-    if (r.storeId) setStoreId(r.storeId);
+    const b = before.current;
+    setName(r.name || b.name);
+    setPrice(r.cents ? (r.cents / 100).toFixed(2) : b.price);
+    setSize(r.unit ? (r.size && !r.loose ? formatQty(r.size) : '') : b.size);
+    setUnit(r.unit ?? b.unit);
+    setLoose(r.unit ? r.loose : b.loose);
+    setSale(r.sale || b.sale);
+    setStoreId(r.storeId ?? b.storeId);
   };
   const cents = parseMoney(price);
   const sizeValue = parseNumber(size);
@@ -50,15 +54,19 @@ export default function AddPrice() {
       size: unit ? (loose ? 1 : sizeValue) : null,
     }));
     setSaved(`Saved ${name.trim()}, ${formatMoney(cents)} at ${store.name}. Ready for the next one.`);
+    before.current = { name: '', price: '', size: '', unit: null, loose: false, sale: false, storeId };
     setQuick(''); setName(''); setPrice(''); setSize(''); setUnit(null); setLoose(false); setSale(false);
   };
   return (
     <Page>
-      <Card>
-        <Field label="Type it or say it" placeholder="Milk 4 L 6.79 at Maxi" value={quick} onChangeText={onQuick}
-          autoCorrect={false} onSubmitEditing={onSave} returnKeyType="done" />
-        <T kind="small">To speak, tap the microphone on your keyboard. Works for “bananas 1.52 per kg” and “yogurt 2 for $5 on sale” too.</T>
-      </Card>
+      {quickOpen ? (
+        <Card>
+          <Field label="Everything in one line" placeholder="Milk 4 L 6.79 at Maxi" value={quick} onChangeText={onQuick} autoFocus
+            onFocus={() => { if (!quick) before.current = { name, price, size, unit, loose, sale, storeId }; }}
+            autoCorrect={false} onSubmitEditing={onSave} returnKeyType="done" />
+          <T kind="small">This fills in the form below. To speak, tap the microphone on your keyboard.</T>
+        </Card>
+      ) : <Button quiet icon="mic-outline" label="Say or type it in one line" onPress={() => setQuickOpen(true)} />}
       {saved !== '' && <T kind="strong" accessibilityLiveRegion="polite">{saved}</T>}
       <Card>
         <Field label="Product" value={name} onChangeText={setName} />
